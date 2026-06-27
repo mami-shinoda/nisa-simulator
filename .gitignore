@@ -9,3 +9,10 @@ Thumbs.db
 # 将来 npm 等を使う場合に備えて
 node_modules/
 *.log
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
