@@ -1,0 +1,11 @@
+# Claude Code のメタデータ（公開・バージョン管理不要）
+.claude/
+
+# OS / エディタが生成するファイル
+.DS_Store
+Thumbs.db
+*.swp
+
+# 将来 npm 等を使う場合に備えて
+node_modules/
+*.log

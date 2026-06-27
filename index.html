@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none';">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>新NISA積み立てシミュレーター</title>
+  <script
+    src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"
+    integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a56db 0%, #0e9f6e 100%);
+      color: white;
+      padding: 24px 20px;
+      text-align: center;
+    }
+    header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.02em; }
+    header p { font-size: 0.85rem; opacity: 0.85; margin-top: 6px; }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #1a56db;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #e8f0fe;
+    }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #4a5568;
+      margin-bottom: 6px;
+    }
+    .input-group label .unit-tag {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #1a56db;
+      background: #ebf4ff;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .input-group .hint {
+      font-size: 0.72rem;
+      color: #a0aec0;
+      margin-top: 3px;
+    }
+    .input-group .conversion {
+      font-size: 0.75rem;
+      color: #1a56db;
+      font-weight: 600;
+      margin-top: 4px;
+      min-height: 1em;
+    }
+    .input-group .conversion.empty { color: #cbd5e0; font-weight: 400; }
+
+    .input-with-unit {
+      display: flex;
+      align-items: center;
+      border: 1.5px solid #cbd5e0;
+      border-radius: 8px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .input-with-unit:focus-within { border-color: #1a56db; }
+    .input-with-unit input {
+      flex: 1 1 0;
+      min-width: 0;
+      border: none;
+      outline: none;
+      padding: 10px 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #1a202c;
+      background: transparent;
+      width: 100%;
+    }
+    /* 数値スピナーを非表示 */
+    .input-with-unit input[type=number]::-webkit-inner-spin-button,
+    .input-with-unit input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .input-with-unit input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .input-with-unit span {
+      flex-shrink: 0;
+      padding: 0 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #2b6cb0;
+      background: #ebf4ff;
+      border-left: 1.5px solid #bfdbfe;
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #718096;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      border-color: #1a56db;
+      color: #1a56db;
+      background: #e8f0fe;
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .mode-tab {
+      padding: 14px 8px;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      background: white;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+      min-width: 0;
+    }
+    .mode-tab:hover { border-color: #cbd5e0; transform: translateY(-2px); }
+    .mode-tab.active {
+      border-color: #1a56db;
+      background: linear-gradient(135deg, #ebf4ff, #f0fff4);
+      box-shadow: 0 4px 12px rgba(26,86,219,0.15);
+    }
+    .mode-tab .emoji { font-size: 1.5rem; display: block; margin-bottom: 4px; }
+    .mode-tab .title { font-size: 0.82rem; font-weight: 700; color: #2d3748; }
+    .mode-tab .desc { font-size: 0.66rem; color: #a0aec0; margin-top: 2px; line-height: 1.3; }
+    .mode-tab.active .title { color: #1a56db; }
+
+    @media (max-width: 600px) {
+      .mode-tabs { grid-template-columns: repeat(2, 1fr); }
+      .mode-tab { padding: 10px 6px; }
+    }
+
+    .nisa-limits {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .limit-box {
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.82rem;
+    }
+    .limit-box .label { color: #718096; margin-bottom: 4px; }
+    .limit-box .val { font-size: 1.1rem; font-weight: 700; }
+    .limit-box .used-bar {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 3px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .limit-box .used-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.4s ease;
+    }
+    .tsumitate { background: #ebf8ff; }
+    .tsumitate .val { color: #2b6cb0; }
+    .tsumitate .used-fill { background: #3182ce; }
+    .seichou { background: #f0fff4; }
+    .seichou .val { color: #276749; }
+    .seichou .used-fill { background: #38a169; }
+    .lifetime { background: #faf5ff; }
+    .lifetime .val { color: #553c9a; }
+    .lifetime .used-fill { background: #805ad5; }
+
+    .calc-btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #1a56db, #0e9f6e);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 20px;
+      letter-spacing: 0.03em;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .calc-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .calc-btn:active { transform: translateY(0); }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .result-box {
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .result-box .r-label { font-size: 0.75rem; font-weight: 600; margin-bottom: 6px; }
+    .result-box .r-val { font-size: 1.4rem; font-weight: 800; }
+    .result-box .r-real { font-size: 0.78rem; font-weight: 700; margin-top: 3px; opacity: 0.85; }
+    .result-box .r-real:empty { display: none; }
+    .result-box .r-sub { font-size: 0.72rem; margin-top: 4px; opacity: 0.7; }
+
+    /* 共通設定 */
+    .common-settings {
+      background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+      border: 1.5px solid #cbd5e0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 24px;
+    }
+    .cs-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .cs-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 6px 0;
+    }
+    .cs-row-expense { border-top: 1px dashed #cbd5e0; margin-top: 4px; padding-top: 10px; }
+    .cs-label {
+      display: flex;
+      flex-direction: column;
+      min-width: 220px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #334155;
+    }
+    .cs-icon { font-size: 1rem; margin-right: 4px; display: inline-block; }
+    .cs-name { display: inline-block; }
+    .cs-hint {
+      font-size: 0.7rem;
+      font-weight: 400;
+      color: #94a3b8;
+      margin-top: 3px;
+    }
+    .cs-input {
+      width: 130px;
+      flex-shrink: 0;
+      background: white;
+    }
+    .cs-presets {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+    .cs-preset {
+      padding: 6px 11px;
+      border: 1.5px solid #cbd5e0;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #475569;
+      transition: all 0.15s;
+    }
+    .cs-preset:hover { background: #f1f5f9; }
+    .cs-preset.active.inflation-preset {
+      background: #f59e0b;
+      color: white;
+      border-color: #d97706;
+    }
+    .cs-preset.active.expense-preset {
+      background: #dc2626;
+      color: white;
+      border-color: #b91c1c;
+    }
+    .cs-summary {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.78rem;
+      color: #475569;
+      font-weight: 600;
+    }
+    .cs-summary:empty { display: none; }
+
+    /* 実効利回りバナー */
+    .effective-rate-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, #fef2f2, #fee2e2);
+      border-left: 4px solid #dc2626;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.82rem;
+      color: #7f1d1d;
+      flex-wrap: wrap;
+    }
+    .effective-rate-banner:empty { display: none; }
+    .effective-rate-banner .rate-warning {
+      display: block;
+      width: 100%;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #fca5a5;
+      font-weight: 700;
+      color: #991b1b;
+    }
+    .disclaimer {
+      margin-top: 8px;
+      padding: 16px 18px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      font-size: 0.72rem;
+      line-height: 1.7;
+      color: #64748b;
+    }
+    .disclaimer strong { color: #475569; display: block; margin-bottom: 6px; font-size: 0.78rem; }
+    .disclaimer ul { margin: 0; padding-left: 1.1em; }
+    .disclaimer li { margin-bottom: 3px; }
+    .cta-card { position: relative; border: 2px solid #c7d2fe; background: linear-gradient(135deg,#eef2ff,#f0f9ff); }
+    .cta-card h2 { color: #1e3a8a; border: none; padding: 0; margin-bottom: 6px; }
+    .cta-pr {
+      position: absolute; top: 14px; right: 14px;
+      font-size: 0.62rem; font-weight: 700; letter-spacing: 0.05em;
+      color: #fff; background: #94a3b8; padding: 2px 8px; border-radius: 4px;
+    }
+    .cta-lead { font-size: 0.82rem; color: #475569; margin-bottom: 14px; }
+    .cta-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .cta-btn {
+      display: flex; align-items: center; justify-content: center;
+      padding: 13px 14px; border-radius: 10px;
+      background: linear-gradient(135deg,#1a56db,#2563eb); color: #fff;
+      font-size: 0.9rem; font-weight: 700; text-decoration: none;
+      transition: opacity 0.2s, transform 0.1s; text-align: center;
+    }
+    .cta-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .cta-btn .arrow { margin-left: 6px; font-weight: 400; }
+    .cta-note { margin-top: 12px; font-size: 0.68rem; color: #94a3b8; line-height: 1.6; }
+    .effective-rate-banner .rate-strong {
+      font-weight: 800;
+      font-size: 1rem;
+      color: #991b1b;
+    }
+    .effective-rate-banner .impact {
+      margin-left: auto;
+      padding: 4px 10px;
+      background: white;
+      border: 1.5px solid #fca5a5;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    /* ツールチップ */
+    .tip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      margin-left: 4px;
+      border-radius: 50%;
+      background: #cbd5e0;
+      color: white;
+      font-size: 0.65rem;
+      font-weight: 700;
+      cursor: pointer;
+      vertical-align: middle;
+      transition: background 0.15s;
+      user-select: none;
+    }
+    .tip::before { content: "?"; }
+    .tip:hover { background: #1a56db; }
+    .tip.active { background: #1a56db; }
+
+    .tooltip-popup {
+      position: fixed;
+      background: white;
+      border: 1.5px solid #cbd5e0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+      max-width: 320px;
+      z-index: 1000;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      color: #2d3748;
+    }
+    .tooltip-popup.hidden { display: none; }
+    .tooltip-popup .tt-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #1a56db;
+      margin-bottom: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .tooltip-popup .tt-body { color: #4a5568; }
+    .tooltip-popup .tt-example {
+      margin-top: 8px;
+      padding: 7px 9px;
+      background: #f0f9ff;
+      border-left: 3px solid #1a56db;
+      border-radius: 4px;
+      font-size: 0.76rem;
+      color: #1e3a8a;
+    }
+    .tooltip-popup .tt-close {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      background: none;
+      border: none;
+      font-size: 1.1rem;
+      color: #a0aec0;
+      cursor: pointer;
+      padding: 2px 6px;
+      line-height: 1;
+    }
+    .tooltip-popup .tt-close:hover { color: #4a5568; }
+    .cs-summary .effective-rate {
+      color: #1a56db;
+      font-weight: 800;
+    }
+    @media (max-width: 800px) {
+      .cs-row { flex-direction: column; align-items: stretch; }
+      .cs-label { min-width: 0; }
+      .cs-presets { margin-left: 0; justify-content: flex-start; }
+    }
+
+    .box-blue { background: #ebf8ff; color: #2b6cb0; }
+    .box-green { background: #f0fff4; color: #276749; }
+    .box-purple { background: #faf5ff; color: #553c9a; }
+    .box-orange { background: #fffaf0; color: #c05621; }
+
+    .chart-container { position: relative; height: 320px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    thead th {
+      background: #f7fafc;
+      padding: 10px 12px;
+      text-align: right;
+      font-weight: 700;
+      color: #4a5568;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    thead th:first-child { text-align: left; }
+    tbody td {
+      padding: 9px 12px;
+      text-align: right;
+      border-bottom: 1px solid #f0f4f8;
+    }
+    tbody td:first-child { text-align: left; font-weight: 600; }
+    tbody tr:hover { background: #f7fafc; }
+    tbody tr:last-child td { font-weight: 700; color: #1a56db; }
+
+    .tax-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .compare-box {
+      border-radius: 10px;
+      padding: 16px;
+      border: 2px solid transparent;
+    }
+    .compare-box.nisa { background: #f0fff4; border-color: #9ae6b4; }
+    .compare-box.taxable { background: #fff5f5; border-color: #feb2b2; }
+    .compare-box h3 { font-size: 0.85rem; font-weight: 700; margin-bottom: 10px; }
+    .compare-box.nisa h3 { color: #276749; }
+    .compare-box.taxable h3 { color: #c53030; }
+    .compare-row { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 4px 0; border-bottom: 1px solid rgba(0,0,0,0.05); }
+    .compare-row span:last-child { font-weight: 700; }
+
+    .savings-banner {
+      background: linear-gradient(135deg, #f0fff4, #ebf8ff);
+      border: 2px solid #9ae6b4;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: #276749;
+    }
+    .savings-banner .big { font-size: 1.8rem; font-weight: 800; color: #22543d; }
+
+    .hidden { display: none; }
+
+    @media (max-width: 600px) {
+      .tax-compare { grid-template-columns: 1fr; }
+      .nisa-limits { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>新NISA 積み立てシミュレーター</h1>
+  <p>非課税メリットを含めた資産形成をシミュレーション</p>
+</header>
+
+<div class="container">
+
+  <!-- モード切替 -->
+  <div class="mode-tabs">
+    <div class="mode-tab active" id="mt-accumulate" data-sim-mode="accumulate">
+      <span class="emoji">📊</span>
+      <div class="title">積み立てプラン</div>
+      <div class="desc">毎月の積立で将来いくらに？</div>
+    </div>
+    <div class="mode-tab" id="mt-goal" data-sim-mode="goal">
+      <span class="emoji">🎯</span>
+      <div class="title">目標から逆算</div>
+      <div class="desc">目標達成に必要な積立額は？</div>
+    </div>
+    <div class="mode-tab" id="mt-drawdown" data-sim-mode="drawdown">
+      <span class="emoji">💰</span>
+      <div class="title">取り崩しプラン</div>
+      <div class="desc">資産は何年持つ？</div>
+    </div>
+    <div class="mode-tab" id="mt-fulllife" data-sim-mode="fulllife">
+      <span class="emoji">🔄</span>
+      <div class="title">ライフプラン全体</div>
+      <div class="desc">積立→取り崩しを通しで</div>
+    </div>
+    <div class="mode-tab" id="mt-ideco" data-sim-mode="ideco">
+      <span class="emoji">🏦</span>
+      <div class="title">iDeCo比較</div>
+      <div class="desc">節税効果まで含めて比較</div>
+    </div>
+  </div>
+
+  <!-- ツールチップ表示用の共通ポップアップ -->
+  <div id="tooltip-popup" class="tooltip-popup hidden">
+    <button type="button" class="tt-close" aria-label="閉じる">×</button>
+    <div class="tt-title" id="tt-title"></div>
+    <div class="tt-body" id="tt-body"></div>
+    <div class="tt-example hidden" id="tt-example"></div>
+  </div>
+
+  <!-- 共通設定：インフレ率・信託報酬 -->
+  <div class="common-settings">
+    <div class="cs-title">⚙️ 共通設定</div>
+    <div class="cs-row">
+      <label for="inflation-rate" class="cs-label">
+        <span class="cs-icon">📈</span>
+        <span class="cs-name">想定インフレ率<span class="tip" data-term="inflation"></span></span>
+        <span class="cs-hint">将来の金額を現在価値（<span style="text-decoration:underline dotted">実質額<span class="tip" data-term="real-value"></span></span>）に換算</span>
+      </label>
+      <div class="input-with-unit cs-input">
+        <input type="number" id="inflation-rate" value="2.0" min="0" max="10" step="0.1">
+        <span>% / 年</span>
+      </div>
+      <div class="cs-presets">
+        <button type="button" class="cs-preset inflation-preset" data-target="inflation-rate" data-rate="0">なし</button>
+        <button type="button" class="cs-preset inflation-preset active" data-target="inflation-rate" data-rate="2.0">日銀目標 2%</button>
+        <button type="button" class="cs-preset inflation-preset" data-target="inflation-rate" data-rate="3.0">高め 3%</button>
+      </div>
+    </div>
+    <div class="cs-row cs-row-expense">
+      <label for="expense-ratio" class="cs-label">
+        <span class="cs-icon">📉</span>
+        <span class="cs-name">信託報酬<span class="tip" data-term="expense-ratio"></span></span>
+        <span class="cs-hint">運用利回りから差し引いて計算（実効利回り）</span>
+      </label>
+      <div class="input-with-unit cs-input">
+        <input type="number" id="expense-ratio" value="0.1" min="0" max="5" step="0.01">
+        <span>% / 年</span>
+      </div>
+      <div class="cs-presets">
+        <button type="button" class="cs-preset expense-preset" data-target="expense-ratio" data-rate="0">なし</button>
+        <button type="button" class="cs-preset expense-preset active" data-target="expense-ratio" data-rate="0.1">eMAXIS Slim 0.1%</button>
+        <button type="button" class="cs-preset expense-preset" data-target="expense-ratio" data-rate="0.2">一般インデックス 0.2%</button>
+        <button type="button" class="cs-preset expense-preset" data-target="expense-ratio" data-rate="1.5">アクティブ 1.5%</button>
+      </div>
+    </div>
+    <div class="cs-summary" id="cs-summary"></div>
+  </div>
+
+  <!-- 積み立てモード -->
+  <div id="mode-accumulate">
+
+  <!-- 入力カード -->
+  <div class="card">
+    <h2>積み立て条件を設定</h2>
+
+    <div class="tab-row">
+      <button class="tab-btn active" id="tab-tsumitate" data-mode="tsumitate">つみたて投資枠</button>
+      <button class="tab-btn" id="tab-seichou" data-mode="seichou">成長投資枠</button>
+      <button class="tab-btn" id="tab-both" data-mode="both">両枠を使う</button>
+    </div>
+
+    <div style="margin-bottom:10px;font-size:0.78rem;color:#718096;">
+      <span class="tip" data-term="tsumitate-quota"></span>つみたて投資枠について
+      <span style="margin-left:12px"><span class="tip" data-term="growth-quota"></span>成長投資枠について</span>
+    </div>
+
+    <div class="input-grid">
+      <div class="input-group" id="group-tsumitate">
+        <label>つみたて投資枠 毎月積立額</label>
+        <div class="input-with-unit">
+          <input type="number" id="monthly-tsumitate" value="50000" min="0" max="100000" step="1000">
+          <span>円/月</span>
+        </div>
+        <div class="hint">上限 100,000円/月（年120万円）</div>
+      </div>
+      <div class="input-group hidden" id="group-seichou">
+        <label>成長投資枠 毎月積立額</label>
+        <div class="input-with-unit">
+          <input type="number" id="monthly-seichou" value="0" min="0" max="200000" step="10000">
+          <span>円/月</span>
+        </div>
+        <div class="hint">上限 200,000円/月（年240万円）</div>
+      </div>
+      <div class="input-group">
+        <label>想定年利回り<span class="tip" data-term="compound-rate"></span></label>
+        <div class="input-with-unit">
+          <input type="number" id="annual-rate" value="5" min="0.1" max="20" step="0.1">
+          <span>% / 年</span>
+        </div>
+        <div class="hint">S&P500は過去10年平均約10%（参考）</div>
+      </div>
+      <div class="input-group">
+        <label>積み立て期間</label>
+        <div class="input-with-unit">
+          <input type="number" id="years" value="20" min="1" max="40" step="1">
+          <span>年</span>
+        </div>
+        <div class="hint">最大40年（新NISA：無期限）</div>
+      </div>
+    </div>
+
+    <!-- 現在の保有資産（オプション） -->
+    <div style="margin-top:20px;padding:16px;background:#fffaf0;border-radius:10px;border:1.5px dashed #f6ad55;">
+      <div style="font-size:0.82rem;font-weight:700;color:#c05621;margin-bottom:10px;">
+        現在の積立残高（任意）
+        <span style="font-weight:400;color:#a0aec0;font-size:0.72rem;">— 既に積み立てている方はこちらに入力</span>
+      </div>
+      <div class="input-grid">
+        <div class="input-group">
+          <label>現在のNISA評価額<span class="tip" data-term="valuation"></span> <span class="unit-tag">万円</span></label>
+          <div class="input-with-unit">
+            <input type="number" id="current-balance" value="0" min="0" step="10">
+            <span>万円</span>
+          </div>
+          <div class="conversion empty" id="conv-current-balance">&nbsp;</div>
+          <div class="hint">今この瞬間のNISA口座残高</div>
+        </div>
+        <div class="input-group">
+          <label>うち投資元本<span class="tip" data-term="principal"></span> <span class="unit-tag">万円</span></label>
+          <div class="input-with-unit">
+            <input type="number" id="current-principal" value="0" min="0" step="10">
+            <span>万円</span>
+          </div>
+          <div class="conversion empty" id="conv-current-principal">&nbsp;</div>
+          <div class="hint">これまでの累計投資額（生涯枠1,800万円から差し引き）</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NISA枠状況 -->
+    <div class="nisa-limits" id="nisa-limits-display" style="margin-top:20px;">
+      <div class="limit-box tsumitate">
+        <div class="label">つみたて投資枠（年間）</div>
+        <div class="val" id="lim-tsumitate">0 円</div>
+        <div style="font-size:0.72rem;color:#a0aec0;margin-top:2px;">上限 120万円/年</div>
+        <div class="used-bar"><div class="used-fill" id="bar-tsumitate" style="width:0%"></div></div>
+      </div>
+      <div class="limit-box seichou" id="lim-seichou-box">
+        <div class="label">成長投資枠（年間）</div>
+        <div class="val" id="lim-seichou">0 円</div>
+        <div style="font-size:0.72rem;color:#a0aec0;margin-top:2px;">上限 240万円/年</div>
+        <div class="used-bar"><div class="used-fill" id="bar-seichou" style="width:0%"></div></div>
+      </div>
+      <div class="limit-box lifetime" style="grid-column: span 2;">
+        <div class="label">生涯非課税枠の使用予定<span class="tip" data-term="lifetime-limit"></span></div>
+        <div class="val" id="lim-lifetime">0 円</div>
+        <div style="font-size:0.72rem;color:#a0aec0;margin-top:2px;">上限 1,800万円（うち成長投資枠は最大1,200万円）</div>
+        <div class="used-bar"><div class="used-fill" id="bar-lifetime" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <button class="calc-btn" data-action="calculate">シミュレーション実行</button>
+  </div>
+
+  </div><!-- /mode-accumulate -->
+
+  <!-- 目標逆算モード -->
+  <div id="mode-goal" class="hidden">
+    <div class="card">
+      <h2>目標から必要な積立額を逆算</h2>
+      <div class="input-grid">
+        <div class="input-group">
+          <label>目標金額 <span class="unit-tag">万円</span></label>
+          <div class="input-with-unit">
+            <input type="number" id="goal-target" value="3000" min="0" step="100">
+            <span>万円</span>
+          </div>
+          <div class="conversion empty" id="conv-goal-target">&nbsp;</div>
+          <div class="hint">例：老後資金3,000万円</div>
+        </div>
+        <div class="input-group">
+          <label>達成までの期間</label>
+          <div class="input-with-unit">
+            <input type="number" id="goal-years" value="25" min="1" max="40" step="1">
+            <span>年</span>
+          </div>
+          <div class="hint">例：40歳→65歳なら25年</div>
+        </div>
+        <div class="input-group">
+          <label>想定年利回り</label>
+          <div class="input-with-unit">
+            <input type="number" id="goal-rate" value="5" min="0.1" max="20" step="0.1">
+            <span>% / 年</span>
+          </div>
+          <div class="hint">S&P500 過去平均約10%</div>
+        </div>
+      </div>
+
+      <!-- 現在の保有資産（任意） -->
+      <div style="margin-top:14px;padding:14px;background:#fffaf0;border-radius:10px;border:1.5px dashed #f6ad55;">
+        <div style="font-size:0.78rem;font-weight:700;color:#c05621;margin-bottom:10px;">
+          現在の保有資産（任意）
+          <span style="font-weight:400;color:#a0aec0;font-size:0.7rem;">— 既に運用資産があればこちらに入力</span>
+        </div>
+        <div class="input-grid">
+          <div class="input-group">
+            <label>現在の評価額<span class="tip" data-term="valuation"></span> <span class="unit-tag">万円</span></label>
+            <div class="input-with-unit">
+              <input type="number" id="goal-current" value="0" min="0" step="10">
+              <span>万円</span>
+            </div>
+            <div class="conversion empty" id="conv-goal-current">&nbsp;</div>
+            <div class="hint">口座の時価評価額</div>
+          </div>
+          <div class="input-group">
+            <label>うち投資元本<span class="tip" data-term="principal"></span> <span class="unit-tag">万円</span></label>
+            <div class="input-with-unit">
+              <input type="number" id="goal-current-principal" value="0" min="0" step="10">
+              <span>万円</span>
+            </div>
+            <div class="conversion empty" id="conv-goal-current-principal">&nbsp;</div>
+            <div class="hint">累計投資額（生涯枠1,800万円から差引）</div>
+          </div>
+        </div>
+      </div>
+      <button class="calc-btn" data-action="calculateGoal">必要積立額を計算</button>
+    </div>
+  </div>
+
+  <!-- 取り崩しモード -->
+  <div id="mode-drawdown" class="hidden">
+    <div class="card">
+      <h2>取り崩しシミュレーション</h2>
+
+      <div class="tab-row">
+        <button class="tab-btn active" id="dd-tab-fixed" data-dd-mode="fixed">定額取り崩し</button>
+        <button class="tab-btn" id="dd-tab-rate" data-dd-mode="rate">定率取り崩し（4%ルール<span class="tip" data-term="four-percent-rule"></span>）</button>
+      </div>
+
+      <div class="input-grid">
+        <div class="input-group">
+          <label>取り崩し開始時の資産 <span class="unit-tag">万円</span></label>
+          <div class="input-with-unit">
+            <input type="number" id="dd-balance" value="3000" min="0" step="100">
+            <span>万円</span>
+          </div>
+          <div class="conversion empty" id="conv-dd-balance">&nbsp;</div>
+          <div class="hint">退職時点の運用資産</div>
+        </div>
+        <div class="input-group" id="dd-group-fixed">
+          <label>毎月の取り崩し額</label>
+          <div class="input-with-unit">
+            <input type="number" id="dd-monthly" value="100000" min="0" step="5000">
+            <span>円/月</span>
+          </div>
+          <div class="hint">生活費の不足分</div>
+        </div>
+        <div class="input-group hidden" id="dd-group-rate">
+          <label>年間取り崩し率</label>
+          <div class="input-with-unit">
+            <input type="number" id="dd-rate" value="4" min="0.1" max="20" step="0.1">
+            <span>% / 年</span>
+          </div>
+          <div class="hint">米国研究：4%なら30年持つ</div>
+        </div>
+        <div class="input-group">
+          <label>運用利回り（取り崩し中）</label>
+          <div class="input-with-unit">
+            <input type="number" id="dd-return" value="3" min="0" max="15" step="0.1">
+            <span>% / 年</span>
+          </div>
+          <div class="hint">退職後は保守的に設定</div>
+        </div>
+        <div class="input-group">
+          <label>シミュレーション期間</label>
+          <div class="input-with-unit">
+            <input type="number" id="dd-years" value="30" min="1" max="50" step="1">
+            <span>年</span>
+          </div>
+          <div class="hint">例：65歳→95歳なら30年</div>
+        </div>
+      </div>
+      <button class="calc-btn" data-action="calculateDrawdown">取り崩し推移を計算</button>
+    </div>
+  </div>
+
+  <!-- ライフプラン全体モード -->
+  <div id="mode-fulllife" class="hidden">
+    <div class="card">
+      <h2>ライフプラン全体シミュレーション</h2>
+      <p style="font-size:0.82rem;color:#718096;margin-bottom:18px;">
+        積立期から取り崩し期までを通しでシミュレート。
+        例：40歳から月5万円積立、65歳から月15万円取り崩し → 95歳まで持つか？
+      </p>
+
+      <!-- 共通：年齢設定 -->
+      <div class="input-grid" style="margin-bottom:20px;">
+        <div class="input-group">
+          <label>現在の年齢</label>
+          <div class="input-with-unit">
+            <input type="number" id="fl-age-start" value="40" min="20" max="80" step="1">
+            <span>歳</span>
+          </div>
+          <div class="hint">積立を開始する年齢</div>
+        </div>
+        <div class="input-group">
+          <label>取り崩し開始年齢</label>
+          <div class="input-with-unit">
+            <input type="number" id="fl-age-retire" value="65" min="40" max="90" step="1">
+            <span>歳</span>
+          </div>
+          <div class="hint">退職して取り崩しを始める年齢</div>
+        </div>
+        <div class="input-group">
+          <label>シミュレーション終了年齢</label>
+          <div class="input-with-unit">
+            <input type="number" id="fl-age-end" value="95" min="50" max="120" step="1">
+            <span>歳</span>
+          </div>
+          <div class="hint">人生100年時代の想定</div>
+        </div>
+      </div>
+
+      <!-- 積立期セクション -->
+      <div style="padding:16px;background:#ebf4ff;border-radius:10px;border-left:4px solid #1a56db;margin-bottom:16px;">
+        <div style="font-size:0.9rem;font-weight:700;color:#1a56db;margin-bottom:12px;">
+          📊 積立期の設定
+        </div>
+        <div class="input-grid">
+          <div class="input-group">
+            <label>毎月の積立額</label>
+            <div class="input-with-unit">
+              <input type="number" id="fl-monthly" value="50000" min="0" step="1000">
+              <span>円/月</span>
+            </div>
+            <div class="hint">NISA上限：月30万円</div>
+          </div>
+          <div class="input-group">
+            <label>積立期の年利</label>
+            <div class="input-with-unit">
+              <input type="number" id="fl-rate-acc" value="5" min="0.1" max="20" step="0.1">
+              <span>% / 年</span>
+            </div>
+            <div class="hint">株式中心想定 5〜7%</div>
+          </div>
+        </div>
+
+        <!-- 現在の保有資産（任意） -->
+        <div style="margin-top:14px;padding:14px;background:#fffaf0;border-radius:10px;border:1.5px dashed #f6ad55;">
+          <div style="font-size:0.78rem;font-weight:700;color:#c05621;margin-bottom:10px;">
+            現在の保有資産（任意）
+            <span style="font-weight:400;color:#a0aec0;font-size:0.7rem;">— 既に積み立てている方はこちらに入力</span>
+          </div>
+          <div class="input-grid">
+            <div class="input-group">
+              <label>現在の評価額<span class="tip" data-term="valuation"></span> <span class="unit-tag">万円</span></label>
+              <div class="input-with-unit">
+                <input type="number" id="fl-current" value="0" min="0" step="10">
+                <span>万円</span>
+              </div>
+              <div class="conversion empty" id="conv-fl-current">&nbsp;</div>
+              <div class="hint">口座の時価評価額</div>
+            </div>
+            <div class="input-group">
+              <label>うち投資元本<span class="tip" data-term="principal"></span> <span class="unit-tag">万円</span></label>
+              <div class="input-with-unit">
+                <input type="number" id="fl-current-principal" value="0" min="0" step="10">
+                <span>万円</span>
+              </div>
+              <div class="conversion empty" id="conv-fl-current-principal">&nbsp;</div>
+              <div class="hint">累計投資額（生涯枠1,800万円から差引）</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 取り崩し期セクション -->
+      <div style="padding:16px;background:#fff5f5;border-radius:10px;border-left:4px solid #c05621;margin-bottom:16px;">
+        <div style="font-size:0.9rem;font-weight:700;color:#c05621;margin-bottom:12px;">
+          💰 取り崩し期の設定
+        </div>
+
+        <div class="tab-row">
+          <button class="tab-btn active" id="fl-tab-fixed" data-fl-mode="fixed">定額取り崩し</button>
+          <button class="tab-btn" id="fl-tab-rate" data-fl-mode="rate">定率取り崩し</button>
+        </div>
+
+        <div class="input-grid">
+          <div class="input-group" id="fl-group-fixed">
+            <label>毎月の取り崩し額</label>
+            <div class="input-with-unit">
+              <input type="number" id="fl-monthly-draw" value="150000" min="0" step="5000">
+              <span>円/月</span>
+            </div>
+            <div class="hint">年金と合わせた生活費の不足分</div>
+          </div>
+          <div class="input-group hidden" id="fl-group-rate">
+            <label>年間取り崩し率</label>
+            <div class="input-with-unit">
+              <input type="number" id="fl-draw-rate" value="4" min="0.1" max="20" step="0.1">
+              <span>% / 年</span>
+            </div>
+            <div class="hint">4%ルール推奨</div>
+          </div>
+          <div class="input-group">
+            <label>取り崩し期の年利</label>
+            <div class="input-with-unit">
+              <input type="number" id="fl-rate-draw" value="3" min="0" max="15" step="0.1">
+              <span>% / 年</span>
+            </div>
+            <div class="hint">退職後は保守的に 2〜4%</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="calc-btn" data-action="calculateFullLife">ライフプランを試算</button>
+    </div>
+  </div>
+
+  <!-- iDeCo比較モード -->
+  <div id="mode-ideco" class="hidden">
+    <div class="card">
+      <h2>iDeCo vs NISA 比較</h2>
+      <p style="font-size:0.82rem;color:#718096;margin-bottom:18px;">
+        iDeCo＋NISA併用プランと、使わない場合の<span style="text-decoration:underline dotted">課税口座<span class="tip" data-term="taxable-account"></span></span>を比較します。iDeCo独自のメリット「<span style="text-decoration:underline dotted">所得控除<span class="tip" data-term="income-deduction"></span></span>による節税」も反映し、最終資産が iDeCo・NISA・節税 でどんな割合かも表示します。
+      </p>
+
+      <!-- 基本情報 -->
+      <div style="padding:16px;background:#f7fafc;border-radius:10px;margin-bottom:16px;">
+        <div style="font-size:0.9rem;font-weight:700;color:#2d3748;margin-bottom:12px;">
+          👤 あなたの情報
+        </div>
+        <div class="input-grid">
+          <div class="input-group">
+            <label>職業区分</label>
+            <select id="id-job" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e0;border-radius:8px;font-size:0.88rem;font-weight:600;background:white;">
+              <option value="68000">自営業・フリーランス（〜月6.8万円）</option>
+              <option value="23000" selected>会社員（企業年金なし）（〜月2.3万円）</option>
+              <option value="20000">会社員（DC、DB有り）（〜月2万円）</option>
+              <option value="20000">公務員（〜月2万円）</option>
+              <option value="23000">専業主婦・主夫（〜月2.3万円）</option>
+            </select>
+            <div class="hint" id="id-job-hint">月額上限：23,000円</div>
+            <div style="margin-top:10px;padding:8px 11px;background:#eff6ff;border-left:3px solid #1a56db;border-radius:6px;font-size:0.7rem;color:#1e40af;line-height:1.55;">
+              📅 <strong>2026年12月の制度改正</strong>で拠出上限が大幅に引き上げ予定（自営業 月7.5万円／会社員・公務員 月6.2万円、2027年1月引落分〜）。本ツールは<strong>現行（2024年12月時点）</strong>の上限で計算しています。
+            </div>
+          </div>
+          <div class="input-group">
+            <label>年収 <span class="unit-tag">万円</span></label>
+            <div class="input-with-unit">
+              <input type="number" id="id-income" value="500" min="0" step="10">
+              <span>万円</span>
+            </div>
+            <div class="conversion" id="id-rate-display" style="color:#1a56db;font-weight:700;">所得税率 10% + 住民税 10% = <span style="font-size:1rem">合計 20%</span></div>
+            <div class="hint">節税額の計算に使用</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 月額・運用条件 -->
+      <div style="padding:16px;background:#ebf4ff;border-radius:10px;border-left:4px solid #1a56db;margin-bottom:16px;">
+        <div style="font-size:0.9rem;font-weight:700;color:#1a56db;margin-bottom:12px;">
+          💰 拠出額と運用条件
+        </div>
+        <div class="input-grid">
+          <div class="input-group">
+            <label>iDeCo月額</label>
+            <div class="input-with-unit">
+              <input type="number" id="id-monthly-ideco" value="23000" min="0" step="1000">
+              <span>円/月</span>
+            </div>
+            <div class="hint" id="id-ideco-hint">上限 23,000円</div>
+          </div>
+          <div class="input-group">
+            <label>NISA月額</label>
+            <div class="input-with-unit">
+              <input type="number" id="id-monthly-nisa" value="30000" min="0" step="1000">
+              <span>円/月</span>
+            </div>
+            <div class="hint">つみたて投資枠で運用</div>
+          </div>
+          <div class="input-group">
+            <label>想定年利回り</label>
+            <div class="input-with-unit">
+              <input type="number" id="id-rate" value="5" min="0.1" max="20" step="0.1">
+              <span>% / 年</span>
+            </div>
+            <div class="hint">株式中心想定 5〜7%</div>
+          </div>
+          <div class="input-group">
+            <label>運用期間</label>
+            <div class="input-with-unit">
+              <input type="number" id="id-years" value="25" min="1" max="40" step="1">
+              <span>年</span>
+            </div>
+            <div class="hint">iDeCoは60歳まで引き出し不可</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="calc-btn" data-action="calculateIdeco">比較を実行</button>
+    </div>
+  </div>
+
+  <!-- 結果エリア（初期は非表示） -->
+  <div id="results-area" class="hidden">
+
+    <!-- サマリー -->
+    <div class="card">
+      <h2>シミュレーション結果</h2>
+      <div id="effective-rate-banner" class="effective-rate-banner"></div>
+      <div class="results-grid">
+        <div class="result-box box-blue">
+          <div class="r-label">最終資産額（NISA）</div>
+          <div class="r-val" id="res-total"></div>
+          <div class="r-sub">元本＋運用益</div>
+          <div class="r-real" id="res-total-real"></div>
+        </div>
+        <div class="result-box box-green">
+          <div class="r-label">投資元本合計</div>
+          <div class="r-val" id="res-principal"></div>
+          <div class="r-sub">積み立て総額</div>
+          <div class="r-real" id="res-principal-real"></div>
+        </div>
+        <div class="result-box box-purple">
+          <div class="r-label">運用益</div>
+          <div class="r-val" id="res-profit"></div>
+          <div class="r-sub">非課税で受取</div>
+          <div class="r-real" id="res-profit-real"></div>
+        </div>
+        <div class="result-box box-orange">
+          <div class="r-label">節税メリット<span class="tip" data-term="tax-rate"></span></div>
+          <div class="r-val" id="res-tax-saved"></div>
+          <div class="r-sub">課税口座比較</div>
+          <div class="r-real" id="res-tax-saved-real"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- グラフ -->
+    <div class="card">
+      <h2>資産推移グラフ</h2>
+      <div class="chart-container">
+        <canvas id="main-chart"></canvas>
+      </div>
+    </div>
+
+    <!-- 課税口座との比較 -->
+    <div class="card">
+      <h2>課税口座との比較（最終年）</h2>
+      <div class="tax-compare">
+        <div class="compare-box nisa">
+          <h3>新NISA（非課税口座）</h3>
+          <div class="compare-row"><span>積み立て元本</span><span id="c-nisa-principal">-</span></div>
+          <div class="compare-row"><span>運用益</span><span id="c-nisa-profit">-</span></div>
+          <div class="compare-row"><span>税金</span><span style="color:#276749">0円（非課税）</span></div>
+          <div class="compare-row" style="margin-top:6px;font-weight:700"><span>手取り資産</span><span id="c-nisa-total">-</span></div>
+        </div>
+        <div class="compare-box taxable">
+          <h3>課税口座（特定口座）</h3>
+          <div class="compare-row"><span>積み立て元本</span><span id="c-tax-principal">-</span></div>
+          <div class="compare-row"><span>運用益</span><span id="c-tax-profit">-</span></div>
+          <div class="compare-row"><span>税金（20.315%）</span><span id="c-tax-amount" style="color:#c53030">-</span></div>
+          <div class="compare-row" style="margin-top:6px;font-weight:700"><span>手取り資産</span><span id="c-tax-total">-</span></div>
+        </div>
+      </div>
+      <div class="savings-banner">
+        NISAを使うと<br>
+        <span class="big" id="savings-big">-</span><br>
+        お得になります
+      </div>
+    </div>
+
+    <!-- 年別テーブル -->
+    <div class="card">
+      <h2>年別推移テーブル</h2>
+      <div style="overflow-x:auto">
+        <table id="yearly-table">
+          <thead>
+            <tr>
+              <th>年</th>
+              <th>積立元本</th>
+              <th>資産評価額</th>
+              <th>運用益</th>
+              <th>生涯枠使用</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- アフィリエイトCTA（広告）：ASP審査中のため一時的に非表示（コメントアウト）にしています。
+         提携が承認されたら、下のブロックのコメントを解除し、href のプレースホルダー
+         （example.com/REPLACE-*）を各ASPで取得した専用URLに差し替えてください。 -->
+    <!--
+    <div class="card cta-card">
+      <span class="cta-pr">PR</span>
+      <h2>次のステップ：実際にNISAを始めるなら</h2>
+      <p class="cta-lead">シミュレーションの内容は、証券口座を開設すれば実際に始められます。NISA・iDeCoに対応した主要ネット証券です。</p>
+      <div class="cta-buttons">
+        <a class="cta-btn" href="https://example.com/REPLACE-SBI" target="_blank" rel="sponsored noopener" data-affiliate="sbi">SBI証券で口座開設<span class="arrow">›</span></a>
+        <a class="cta-btn" href="https://example.com/REPLACE-RAKUTEN" target="_blank" rel="sponsored noopener" data-affiliate="rakuten">楽天証券で口座開設<span class="arrow">›</span></a>
+        <a class="cta-btn" href="https://example.com/REPLACE-MONEX" target="_blank" rel="sponsored noopener" data-affiliate="monex">マネックス証券で口座開設<span class="arrow">›</span></a>
+      </div>
+      <div class="cta-note">※ 上記は広告（アフィリエイト）です。当サイトはリンク経由の口座開設等で紹介料を得る場合があります。特定の金融商品を推奨するものではなく、口座開設や投資判断はご自身の責任で行ってください。</div>
+    </div>
+    -->
+
+  </div>
+
+  <footer class="disclaimer">
+    <strong>ご利用にあたっての注意</strong>
+    <ul>
+      <li>本ツールは概算シミュレーションであり、将来の運用成果・節税効果を保証するものではありません。</li>
+      <li>運用利回りは毎年一定と仮定しています。実際の相場は変動し、過去の実績は将来を保証しません。</li>
+      <li>税額・社会保険料・所得税率は簡易な前提に基づく概算です。iDeCoの受取時課税は「一時金受取・退職所得控除を他の退職金と共有しない」前提で計算しています。</li>
+      <li>NISA・iDeCoの制度内容や税制は変更される場合があります（例：2026年12月のiDeCo拠出限度額の引き上げ）。</li>
+      <li>最終的な投資判断はご自身の責任で行い、必要に応じて専門家にご相談ください。</li>
+      <li>当サイトはアフィリエイト広告を含みます。広告リンク経由の口座開設等により紹介料を得る場合があります。</li>
+    </ul>
+  </footer>
+</div>
+
+  <script src="app.js"></script>
+</body>
+</html>
